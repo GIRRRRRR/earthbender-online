@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Earthbender Online</title>
+<style>
+body { margin:0; overflow:hidden; background:#87CEEB; }
+canvas { display:block; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const socket = io();
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let state = { players:{}, enemies:[], rocks:[], walls:[] };
+let keys = { left:false, right:false };
+
+document.addEventListener("keydown", e => {
+    if (e.code === "ArrowLeft") keys.left = true;
+    if (e.code === "ArrowRight") keys.right = true;
+    if (e.code === "Space") socket.emit("earthbend");
+    if (e.code === "KeyE") socket.emit("earthwall");
+});
+
+document.addEventListener("keyup", e => {
+    if (e.code === "ArrowLeft") keys.left = false;
+    if (e.code === "ArrowRight") keys.right = false;
+});
+
+setInterval(() => {
+    socket.emit("input", keys);
+}, 1000/60);
+
+socket.on("state", (serverState) => {
+    if (serverState) state = serverState;
+});
+
+function draw() {
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    // Players
+    for (let id in state.players) {
+        let p = state.players[id];
+        ctx.fillStyle = id === socket.id ? "brown" : "red";
+        ctx.fillRect(p.x, p.y, 40, 60);
+
+        // HP
+        ctx.fillStyle = "red";
+        ctx.fillRect(p.x, p.y - 10, 40, 5);
+        ctx.fillStyle = "lime";
+        ctx.fillRect(p.x, p.y - 10, (p.hp/100)*40, 5);
+    }
+
+    // Enemies
+    ctx.fillStyle = "green";
+    state.enemies.forEach(e => {
+        ctx.fillRect(e.x, e.y, 40, 60);
+    });
+
+    // Rocks
+    ctx.fillStyle = "gray";
+    state.rocks.forEach(r => {
+        ctx.fillRect(r.x, r.y, 20, 20);
+    });
+
+    // Walls
+    ctx.fillStyle = "#654321";
+    state.walls.forEach(w => {
+        ctx.fillRect(w.x, w.y, w.width, w.height);
+    });
+}
+
+function loop(){
+    draw();
+    requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+</body>
+</html>
